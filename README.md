@@ -6,15 +6,19 @@ A collection of automation workflows built using n8n. This repository contains p
 
 ### 1. Clinic Appointment Booking Bot
 An AI chatbot that handles clinic appointment bookings, collects patient details, manages appointment requests, and sends email notifications.
+![Clinic Appointment Booking Bot](n8n%20Clinic%20Appointment%20Booking%20Bot.png)
 
 ### 2. Feed & Ask Agent
 A document-based AI agent that accepts PDF uploads, extracts their content, and answers questions using the stored information.
+![Feed and Ask Agent](Feed%20%26%20Ask%20agent.png)
 
 ### 3. Smart Campus FAQ – RAG Agent
 A campus support chatbot that uses college documents, text chunking, and vector embeddings to retrieve relevant information and answer student queries.
+![Smart Campus RAG Agent](RAG%20Agent%20%28Smart%20Campus%20FAQ%29.png)
 
 ### 4. Resume Screener
 An automation workflow designed to assist with resume screening and candidate evaluation.
+![Resume Screener](Resume%20Screener.png)
 
 ## Tech Stack
 
