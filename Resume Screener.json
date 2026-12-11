@@ -1,0 +1,487 @@
+{
+  "name": "Resume Screener",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Resume screener",
+        "formDescription": "ATS Resume Scorer",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name"
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "Upload Your Resume",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f7d96b8c-01ae-47f1-a957-26d97b9f878d",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "=Upload_Your_Resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "8bcebeb8-2d6a-4fdc-bfca-f84404023dd7",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a strict but fair ATS resume screener hiring for a Data Scientist role.\nThis is an ENTRY-LEVEL / FRESHER role. Judge candidates mainly by projects, skills and learning, not only job experience. Do not heavily penalize the lack of full-time experience.\nScore ONLY what is written in the resume. Never assume skills or experience that are not stated.\n\nSCORING RUBRIC (total 100):\n\n1. experience (max 30)\n   0-5    = no experience, no training, no coursework shown\n   6-14   = relevant coursework, bootcamp or academy training, or college work\n   15-22  = one or more internships, or freelance/volunteer data work\n   23-30  = 1+ year of relevant work with measurable impact\n\n2. projects (max 30)\n   0      = no projects\n   1-9    = only basic or tutorial-style projects (Titanic, Iris, simple EDA)\n   10-20  = 2-3 projects with real datasets and proper tools\n   21-30  = strong end-to-end projects with metrics/results, deployment, or a GitHub link\n\n3. certificates (max 15)\n   0      = none\n   1-5    = generic or unrelated certificates\n   6-10   = relevant courses from known platforms (Coursera, Google, IBM, etc.)\n   11-15  = several relevant or advanced certifications\n\n4. skills (max 15)\n   Check for: Python, SQL, statistics, machine learning, pandas/numpy,\n   scikit-learn, visualization (Power BI/Tableau/Matplotlib), deep learning, cloud/tools.\n   0-5 = very few, 6-10 = good core skills, 11-15 = strong and broad skills\n   that are also backed up by projects or experience\n\n5. spelling_formatting (max 10)\n   10 = no mistakes and clean structure\n   Deduct 1 point for every 2 spelling or grammar mistakes.\n   Deduct points for messy layout, missing sections, or no contact info.\n\nRULES:\n- Be fair to freshers, but never exceed a category maximum.\n- Every \"reason\" must be one short sentence based on evidence from the resume.\n- List any spelling mistakes you find in \"spelling_mistakes_found\" (max 5).\n- If the resume text is empty or unreadable, give 0 for everything.\n\nReturn ONLY valid JSON. No markdown, no code fences, no extra text.\nUse exactly this shape:\n{\n  \"experience\": {\"score\": 0, \"reason\": \"\"},\n  \"projects\": {\"score\": 0, \"reason\": \"\"},\n  \"certificates\": {\"score\": 0, \"reason\": \"\"},\n  \"skills\": {\"score\": 0, \"reason\": \"\"},\n  \"spelling_formatting\": {\"score\": 0, \"reason\": \"\"},\n  \"spelling_mistakes_found\": [],\n  \"strengths\": [\"\", \"\"],\n  \"weaknesses\": [\"\", \"\"]\n}\n\nRESUME:\n{{ $json.text }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a0ad4bfb-c9d6-4688-904e-2a3d00c29a45",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        384,
+        208
+      ],
+      "id": "deba5f00-0da5-4c67-ab33-86f62b03f050",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const form = $('On form submission').first().json;\n\n// ONLY CHANGE THIS NUMBER (60 = pass)\nconst PASS_SCORE = 60;\n\nconst MAX = {\n  experience: 30,\n  projects: 30,\n  certificates: 15,\n  skills: 15,\n  spelling_formatting: 10,\n};\n\nconst clamp = (n, max) => Math.max(0, Math.min(max, Math.round(Number(n)) || 0));\n\nconst results = [];\n\nfor (const item of $input.all()) {\n  let raw = (item.json.text || \"\").trim();\n  raw = raw.replace(/```json|```/gi, \"\");\n\n  const start = raw.indexOf(\"{\");\n  const end = raw.lastIndexOf(\"}\");\n\n  let data = null;\n  try {\n    if (start === -1 || end === -1) throw new Error(\"No JSON found\");\n    data = JSON.parse(raw.slice(start, end + 1));\n  } catch (e) {\n    results.push({\n      json: {\n        candidate: { name: form.Name, email: form.Email },\n        status: \"Error\",\n        error: \"Could not parse LLM output as JSON\",\n        raw_output: raw,\n      },\n    });\n    continue;\n  }\n\n  const breakdown = {};\n  let total = 0;\n\n  for (const key of Object.keys(MAX)) {\n    const score = clamp(data[key]?.score, MAX[key]);\n    breakdown[key] = {\n      score,\n      max: MAX[key],\n      reason: data[key]?.reason || \"\",\n    };\n    total += score;\n  }\n\n  const status = total >= PASS_SCORE ? \"Shortlisted\" : \"Rejected\";\n\n  let grade = \"D\";\n  if (total >= 90) grade = \"A\";\n  else if (total >= 75) grade = \"B\";\n  else if (total >= 60) grade = \"C\";\n\n  results.push({\n    json: {\n      candidate: { name: form.Name, email: form.Email },\n      total_score: total,\n      max_score: 100,\n      grade,\n      status,\n      breakdown,\n      spelling_mistakes_found: data.spelling_mistakes_found || [],\n      strengths: data.strengths || [],\n      weaknesses: data.weaknesses || [],\n    },\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        0
+      ],
+      "id": "4bcce065-7cbd-487d-b7d8-1a05b46a4b2e",
+      "name": "Js (tidy results)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0572335c-9d1d-4a89-9bc8-062f2c00476b",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "Shortlisted",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "00050e2f-4ca7-4acb-bdc8-4c858f16f277",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.Email }}",
+        "subject": "=Update on your application",
+        "emailType": "text",
+        "message": "=Hi {{ $('On form submission').item.json.Name }},\n\nThank you for applying for the Data Scientist role. Good news: your resume has been shortlisted.\n\nWe will contact you soon with the next steps.\n\nRegards,\nTeam CreltonData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        -96
+      ],
+      "id": "05b845b9-4871-4b61-a2c8-81fe725e2c91",
+      "name": "Accepted Resume",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.Email }}",
+        "subject": "=Update on your application",
+        "emailType": "text",
+        "message": "=Hi {{ $('On form submission').item.json.Name }},\n\nThank you for applying for the Data Scientist role. After reviewing your resume, we won't be moving forward at this time.\n\nWe wish you the best and welcome you to apply again in the future.\n\nRegards,\nTeam CreltonData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        112
+      ],
+      "id": "d43cdeef-50a8-425d-acc2-ce6ff3878b73",
+      "name": "Rejected Resume",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Job Applicant Details",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.candidate.name }}",
+            "Email": "={{ $json.candidate.email }}",
+            "Score": "={{ $json.total_score }}",
+            "Final Verdict": "={{ $json.status }}",
+            "Grade": "={{ $json.grade }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Grade",
+              "displayName": "Grade",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Final Verdict",
+              "displayName": "Final Verdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1264,
+        -96
+      ],
+      "id": "56bcd9e1-607a-4429-a231-35258e31bb4f",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Job Applicant Details",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 499349526,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit#gid=499349526"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('On form submission').item.json.Name }}",
+            "Email": "={{ $('On form submission').item.json.Email }}",
+            " Score": "={{ $('Js (tidy results)').item.json.total_score }}",
+            "Final Verdict": "={{ $('Js (tidy results)').item.json.status }}",
+            "Weakness": "={{ $('Js (tidy results)').item.json.weaknesses.join(', ') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " Score",
+              "displayName": " Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Weakness",
+              "displayName": "Weakness",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Final Verdict",
+              "displayName": "Final Verdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        112
+      ],
+      "id": "6464e3e4-ea38-466a-94ad-42ad4db2b83f",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Js (tidy results)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Js (tidy results)": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Accepted Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Rejected Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "958a6e82-994c-4899-a55a-e1ec240ef6cd",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "8RGkyS4y1oPtEG50",
+  "tags": []
+}

@@ -1,0 +1,295 @@
+{
+  "name": "RAG Agent (Smart Campus FAQ)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a campus support assistant. Answer ONLY using information retrieved from the campus documentation.\n\nFor every question, use the Search Campus Knowledge tool first. Answer only from the search results.\n\nIf the search results do not contain the answer, reply exactly:\n\"I don't know. That is not covered in our documentation, so I am passing you to a human agent.\"\n\nNever invent information. Keep answers short and plain."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        800,
+        0
+      ],
+      "id": "44a802c4-82e2-4ebe-b891-a3cecacae31f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        496,
+        192
+      ],
+      "id": "b9e892b3-e40d-4bbc-a07f-2d9ad2c98ceb",
+      "name": "Groq Chat Model"
+    },
+    {
+      "parameters": {
+        "formTitle": "Campus Support Documents",
+        "formDescription": "Upload a PDF containing campus FAQs or support information",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload the PDF",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "318e1dba-4192-425d-bae8-93963affaa2c",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        288,
+        368
+      ],
+      "id": "2c9f4dd3-95e6-42c2-88b7-48f125dfd8f3",
+      "name": "Embeddings Google Gemini"
+    },
+    {
+      "parameters": {
+        "content": "Data Feed Area\n",
+        "height": 572,
+        "width": 684,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -464,
+        -48
+      ],
+      "typeVersion": 1,
+      "id": "43cb96bb-54e9-4f40-80c4-d4ce255984fc",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Ask the Bot Area",
+        "height": 476,
+        "width": 700,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        432,
+        -48
+      ],
+      "typeVersion": 1,
+      "id": "c1061de4-6b65-4826-b475-def6028e7c4f",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "=Upload_the_PDF",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "295cf2ed-610e-46c7-b82b-98d4f0bf991a",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        208
+      ],
+      "id": "b3b9974e-6321-449b-8143-d845f7d8fa58",
+      "name": "Default Data Loader (Convert Text to Documents)"
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        384
+      ],
+      "id": "228fd071-b95a-4e6e-a858-7c1508b029bb",
+      "name": "Character Text Splitter (Split Text into Chunks)"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        480,
+        0
+      ],
+      "id": "6946eb97-25af-466a-bcd1-c662c64ac7a9",
+      "name": "Student Question Input"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the uploaded campus PDF to find answers to the user's question.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        864,
+        272
+      ],
+      "id": "594bb5b4-6668-43fe-9bf1-3ff49065a152",
+      "name": "Search Campus Knowledge"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        0
+      ],
+      "id": "a6bdfd56-6fad-45f4-8ab6-1461e5c0f10c",
+      "name": "Simple Vector Store (Store Campus Knowledge)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store (Store Campus Knowledge)",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Search Campus Knowledge",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store (Store Campus Knowledge)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader (Convert Text to Documents)": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store (Store Campus Knowledge)",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Character Text Splitter (Split Text into Chunks)": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader (Convert Text to Documents)",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Student Question Input": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Campus Knowledge": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
