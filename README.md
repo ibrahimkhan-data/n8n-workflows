@@ -1,42 +1,48 @@
-# n8n-workflows
-n8n automation workflows using AI, chatbots, document processing, and RAG.
+# n8n Workflows
+
+A collection of automation workflows built using n8n. This repository contains projects exploring AI agents, chatbots, document processing, and Retrieval-Augmented Generation (RAG).
 
 ## Workflows
 
 ### 1. Clinic Appointment Booking Bot
-An AI-powered chatbot designed to handle clinic appointment bookings. It collects patient details, manages appointment requests, and sends email notifications.
+An AI chatbot that handles clinic appointment bookings, collects patient details, manages appointment requests, and sends email notifications.
 
 ### 2. Feed & Ask Agent
-A document-based AI assistant that accepts PDF uploads, extracts their text, and uses the stored information to answer user questions.
+A document-based AI agent that accepts PDF uploads, extracts their content, and answers questions using the stored information.
 
 ### 3. Smart Campus FAQ – RAG Agent
-A campus support chatbot that uses PDF documents, text chunking, and vector embeddings to retrieve relevant information and answer student queries.
+A campus support chatbot that uses college documents, text chunking, and vector embeddings to retrieve relevant information and answer student queries.
+
+### 4. Resume Screener
+An automation workflow designed to assist with resume screening and candidate evaluation.
 
 ## Tech Stack
 
-- n8n – Workflow automation
-- Groq – AI language models
-- Google Gemini – Embeddings
-- Google Sheets – Data storage
-- Gmail – Email notifications
-- RAG – Document-based question answering
+- n8n
+- Groq
+- Google Gemini
+- Google Sheets
+- Gmail
+- Retrieval-Augmented Generation (RAG)
+
+*Technologies vary across workflows.*
 
 ## Getting Started
 
-1. Install or access an n8n instance.
-2. Download the workflow JSON file you want to use.
-3. Import it into n8n.
-4. Connect the required API credentials.
-5. Configure your own data tables, Google Sheets, and other services.
+1. Install or access n8n.
+2. Download the workflow JSON file from this repository.
+3. Import it into your n8n instance.
+4. Connect your own credentials and configure the required services.
+5. Update any required data tables, Google Sheets, or other resources.
 6. Test the workflow before activating it.
 
 ## Notes
 
 - These workflows are shared for learning and experimentation.
-- Credentials and private configuration details have been removed.
-- Some nodes require additional setup after importing.
+- Credentials and private configuration should be added by users after importing.
+- Some nodes may require additional setup.
 - Results may vary depending on the AI model and configuration.
 
 ## License
 
-This project is licensed under the MIT License. See the `LICENSE` file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
